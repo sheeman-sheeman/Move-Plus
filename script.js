@@ -19,9 +19,8 @@
     { value: 1, face: '😣', label: 'しんどい' }, { value: 2, face: '😕', label: 'いまひとつ' },
     { value: 3, face: '😐', label: 'ふつう' }, { value: 4, face: '🙂', label: 'いい感じ' }, { value: 5, face: '😄', label: '最高' },
   ];
-  const routineDefinitions = [
-    { id: 'routine-a', name: 'Aメニュー' }, { id: 'routine-b', name: 'Bメニュー' }, { id: 'routine-c', name: 'Cメニュー' },
-  ];
+  const routineLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  const routineDefinitions = routineLetters.map(letter => ({ id: `routine-${letter.toLowerCase()}`, name: `${letter}メニュー`, letter }));
   const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
   const dateToday = localDate(new Date());
   const state = {
@@ -40,6 +39,8 @@
   function escapeHtml(value = '') {
     return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   }
+  function cleanPlanName(value) { return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 20); }
+  function planBadge(plan) { return plan ? Array.from(plan.name)[0] || plan.letter : '休'; }
   function clampInt(value, min, max) { return Math.min(max, Math.max(min, Math.round(Number(value) || 0))); }
   function freshMenus() { return []; }
   function legacyMenus() { return starterMenus.map(([name, reps, targetSets]) => ({ id: id(), name, reps, targetSets, active: true })); }
@@ -86,7 +87,7 @@
     const plans = defaults.map(fallback => {
       const saved = Array.isArray(raw.plans) ? raw.plans.find(plan => plan?.id === fallback.id) : null;
       const exerciseIds = Array.isArray(saved?.exerciseIds) ? saved.exerciseIds.map(String).filter(menuId => activeIds.has(menuId)) : fallback.exerciseIds;
-      return { ...fallback, exerciseIds: [...new Set(exerciseIds)] };
+      return { ...fallback, name: cleanPlanName(saved?.name) || fallback.name, exerciseIds: [...new Set(exerciseIds)] };
     });
     const routineIds = new Set(plans.map(plan => plan.id));
     const weekdayPlans = defaultWeekdayPlans();
@@ -286,10 +287,11 @@
     const weekdayPlanId = defaultPlanIdFor(state.date);
     const activePlanId = selectedPlanId(state.date, record);
     const weekdayPlan = planForId(weekdayPlanId);
-    const planSelection = activePlanId === weekdayPlanId ? 'weekday' : activePlanId;
-    const restOption = weekdayPlanId === 'rest' ? '' : `<option value="rest" ${planSelection === 'rest' ? 'selected' : ''}>今日は休みにする</option>`;
-    const alternativePlans = data.plans.filter(plan => plan.id !== weekdayPlanId).map(plan => `<option value="${plan.id}" ${planSelection === plan.id ? 'selected' : ''}>${escapeHtml(plan.name)}</option>`).join('');
-    const planOptions = `<option value="weekday" ${planSelection === 'weekday' ? 'selected' : ''}>曜日の設定（${escapeHtml(weekdayPlan?.name || '休み')}）</option>${restOption}${alternativePlans}`;
+    const planChip = (value, name) => {
+      const isDefault = value === weekdayPlanId;
+      return `<label class="day-plan-chip${isDefault ? ' is-default' : ''}" title="${escapeHtml(name)}${isDefault ? '（曜日の既定）' : ''}"><input type="radio" name="day-plan" data-day-plan value="${value}" ${activePlanId === value ? 'checked' : ''} aria-label="${escapeHtml(name)}${isDefault ? '（曜日の既定）' : ''}"><span>${escapeHtml(name)}</span></label>`;
+    };
+    const planOptions = data.plans.map(plan => planChip(plan.id, plan.name)).join('') + planChip('rest', '休み');
     const currentPlanName = activePlanId === 'rest' ? '休み' : planForId(activePlanId)?.name || 'メニュー';
     const workoutList = items.length ? items.map((item, index) => {
       const ratio = Math.min(100, item.targetSets ? item.sets / item.targetSets * 100 : 0);
@@ -312,8 +314,10 @@
       const workout = hasWorkout(day.record);
       const selected = day.key === state.date;
       const weekday = '月火水木金土日'[day.day.getDay() === 0 ? 6 : day.day.getDay() - 1];
-      const label = `${formatDate(day.key, { month: 'long', day: 'numeric', weekday: 'long' })}${choice ? `、コンディション ${choice.label}` : '、コンディション未記録'}${workout ? '、運動記録あり' : ''}`;
-      return `<button class="week-day${workout ? ' is-workout' : ''}${selected ? ' is-selected' : ''}" type="button" data-action="open-date" data-date="${day.key}" aria-label="${label}"${selected ? ' aria-current="date"' : ''}><span class="week-label">${weekday}</span><strong class="week-date">${day.day.getDate()}</strong><span class="week-condition" aria-hidden="true">${choice ? choice.face : '·'}</span><i aria-hidden="true"></i></button>`;
+      const dayPlanId = selectedPlanId(day.key, day.record);
+      const dayPlan = planForId(dayPlanId);
+      const label = `${formatDate(day.key, { month: 'long', day: 'numeric', weekday: 'long' })}、${dayPlan ? dayPlan.name : '休み'}${choice ? `、コンディション ${choice.label}` : '、コンディション未記録'}${workout ? '、運動記録あり' : ''}`;
+      return `<button class="week-day${workout ? ' is-workout' : ''}${selected ? ' is-selected' : ''}" type="button" data-action="open-date" data-date="${day.key}" aria-label="${label}"${selected ? ' aria-current="date"' : ''}><span class="week-label">${weekday}</span><strong class="week-date">${day.day.getDate()}</strong><span class="week-plan" aria-hidden="true" title="${escapeHtml(dayPlan ? dayPlan.name : '休み')}">${escapeHtml(planBadge(dayPlan))}</span><span class="week-condition" aria-hidden="true">${choice ? choice.face : '·'}</span><i aria-hidden="true"></i></button>`;
     }).join('');
     const mood = record?.condition || '';
     return `<div class="today-screen">
@@ -327,7 +331,7 @@
       <section class="week-strip" aria-label="${isToday ? '今週' : 'この週'}の運動とコンディション"><div class="week-intro"><strong>${isToday ? '今週' : 'この週'}のリズム</strong><span>${streak ? `現在 ${streak} 日連続で記録中` : '日付をタップして記録を確認'}</span></div><div class="week-days">${week}</div><div class="week-total"><strong>${activeDays}<small> / 7</small></strong><span>運動した日</span></div></section>
       <div class="daily-grid">
         <section class="panel panel-pad workout-panel"><div class="panel-head"><div><p class="eyebrow">MOVEMENT</p><h2>${isToday ? '今日' : 'この日'}の運動</h2><p>${escapeHtml(menuCountText(record ? { ...record, exercises: items } : null))}</p></div><span class="panel-index">01</span></div>
-          <label class="day-plan-picker"><span>この日のメニュー</span><select data-day-plan aria-label="この日の運動メニュー">${planOptions}</select></label>
+          <div class="day-plan-picker" role="radiogroup" aria-label="この日の運動メニュー"><div class="day-plan-caption"><span>この日のメニュー</span><small>${escapeHtml(currentPlanName)}${activePlanId === weekdayPlanId ? '・曜日の既定' : ''}</small></div><div class="day-plan-chips">${planOptions}</div></div>
           <div class="workout-list">${workoutList}</div>
           <div class="workout-toolbar"><span>タップでセットを記録</span><button class="add-exercise" type="button" data-view="menus"><b>＋</b> メニューを編集</button></div>
         </section>
@@ -449,18 +453,17 @@
     const menus = data.menus.filter(menu => menu.active);
     const list = menus.length ? menus.map((menu, index) => `<article class="menu-card"><span class="menu-index">${String(index + 1).padStart(2, '0')}</span><div><h3 class="menu-name">${escapeHtml(menu.name)}</h3><p class="menu-target">${menu.reps}回 × ${menu.targetSets}セット</p><div class="menu-order-buttons"><button class="icon-button menu-order-button" type="button" data-action="move-menu" data-id="${escapeHtml(menu.id)}" data-delta="-1" aria-label="${escapeHtml(menu.name)}を上へ移動" ${index === 0 ? 'disabled' : ''}>↑ 上へ</button><button class="icon-button menu-order-button" type="button" data-action="move-menu" data-id="${escapeHtml(menu.id)}" data-delta="1" aria-label="${escapeHtml(menu.name)}を下へ移動" ${index === menus.length - 1 ? 'disabled' : ''}>↓ 下へ</button></div></div><div class="menu-actions"><button class="icon-button" type="button" data-action="edit-menu" data-id="${escapeHtml(menu.id)}" aria-label="${escapeHtml(menu.name)}を編集">${pencilIcon()}</button><button class="icon-button" type="button" data-action="delete-menu" data-id="${escapeHtml(menu.id)}" aria-label="${escapeHtml(menu.name)}を削除">${trashIcon()}</button></div></article>`).join('') : '<div class="empty-state"><strong>メニューはまだありません</strong><p>いつもの運動を登録すると、記録がもっと簡単になります。</p></div>';
     const routineCards = data.plans.map((plan, index) => {
-      const letter = ['A', 'B', 'C'][index];
       const selectedCount = plan.exerciseIds.filter(menuId => menus.some(menu => menu.id === menuId)).length;
       const exerciseOptions = menus.length ? menus.map(menu => `<label class="routine-exercise-choice"><input type="checkbox" data-plan-exercise data-plan-id="${plan.id}" data-menu-id="${escapeHtml(menu.id)}" ${plan.exerciseIds.includes(menu.id) ? 'checked' : ''}><span>${escapeHtml(menu.name)}</span><small>${menu.reps}回 × ${menu.targetSets}</small></label>`).join('') : '<p class="routine-empty">種目を登録すると、ここから選べます。</p>';
-      return `<section class="routine-card"><header><span class="routine-letter">${letter}</span><div><h3>${escapeHtml(plan.name)}</h3><p>${selectedCount}種目を設定中</p></div></header><div class="routine-exercise-list">${exerciseOptions}</div></section>`;
+      return `<section class="routine-card"><header><span class="routine-letter" aria-hidden="true">${escapeHtml(planBadge(plan))}</span><div class="routine-name-wrap"><input class="routine-name-input" type="text" maxlength="20" data-plan-name="${plan.id}" value="${escapeHtml(plan.name)}" placeholder="${escapeHtml(plan.letter)}メニュー" aria-label="${escapeHtml(plan.letter)}枠のメニュー名"><p>${selectedCount}種目を設定中 ・ 名前はタップで変更</p></div></header><div class="routine-exercise-list">${exerciseOptions}</div></section>`;
     }).join('');
     const weekdaySettings = weekdayOrder.map(weekday => {
       const value = data.weekdayPlans[weekday] || 'rest';
       return `<label class="weekday-plan-choice"><span>${'日月火水木金土'[weekday]}</span><select data-weekday-plan="${weekday}" aria-label="${'日月火水木金土'[weekday]}曜日の既定メニュー">${data.plans.map(plan => `<option value="${plan.id}" ${value === plan.id ? 'selected' : ''}>${escapeHtml(plan.name)}</option>`).join('')}<option value="rest" ${value === 'rest' ? 'selected' : ''}>休み</option></select></label>`;
     }).join('');
     return `<header class="menu-toolbar"><div><p class="eyebrow">MAKE IT YOURS</p><h1>いつもの運動を、<br><em>自分らしく。</em></h1><p>あなたの定番メニューを登録。毎日の記録はタップするだけ。</p></div><button class="button button-primary" type="button" data-action="new-menu"><span aria-hidden="true">＋</span> メニューを追加</button></header>
-      <section class="panel routine-settings-panel"><div class="routine-settings-heading"><div><p class="eyebrow">PLAN YOUR RHYTHM</p><h2>3つのメニュー構成</h2><p>種目をA・B・Cに分けて、その日の気分や予定に合わせて使い分けます。</p></div></div><div class="routine-grid">${routineCards}</div><div class="weekday-defaults"><div class="weekday-defaults-heading"><h3>曜日ごとの既定メニュー</h3><p>記録画面で、その日だけ別のメニューにも切り替えられます。</p></div><div class="weekday-plan-grid">${weekdaySettings}</div></div></section>
-      <div class="menu-layout"><section class="panel menu-list-panel"><div class="menu-list-head"><h2>登録中の運動種目</h2><span>${menus.length} 件</span></div>${list}</section><aside class="panel menu-aside"><p class="eyebrow">A GENTLE REMINDER</p><h2>無理のない形を選ぶ。</h2><p>種目を登録したら、3つの構成から曜日ごとの既定メニューを設定できます。その日だけ別の構成にも切り替えられます。</p><div class="aside-rule"></div><div class="aside-tip"><span>↗</span><p>メニューを追加すると、初期設定ではAメニューに加わります。</p></div></aside></div>`;
+      <section class="panel routine-settings-panel"><div class="routine-settings-heading"><div><p class="eyebrow">PLAN YOUR RHYTHM</p><h2>7つのメニュー構成</h2><p>それぞれに好きな名前を付けて種目を分け、曜日ごとや、その日の気分・予定に合わせて使い分けます。</p></div></div><div class="routine-grid">${routineCards}</div><div class="weekday-defaults"><div class="weekday-defaults-heading"><h3>曜日ごとの既定メニュー</h3><p>記録画面の「この日のメニュー」で、日ごとに別のメニューへ切り替えられます。</p></div><div class="weekday-plan-grid">${weekdaySettings}</div></div></section>
+      <div class="menu-layout"><section class="panel menu-list-panel"><div class="menu-list-head"><h2>登録中の運動種目</h2><span>${menus.length} 件</span></div>${list}</section><aside class="panel menu-aside"><p class="eyebrow">A GENTLE REMINDER</p><h2>無理のない形を選ぶ。</h2><p>種目を登録したら、7つのメニュー構成から曜日ごとの既定メニューを設定できます。日ごとに別の構成へ切り替えることもできます。</p><div class="aside-rule"></div><div class="aside-tip"><span>↗</span><p>種目を追加すると、初期設定ではいちばん上のメニュー（${escapeHtml(data.plans[0]?.name || '')}）に加わります。</p></div></aside></div>`;
   }
   function renderSettings() {
     const recordCount = Object.values(data.records).filter(hasAnyRecord).length;
@@ -522,13 +525,14 @@
   }
   function updateDayPlan(value) {
     const weekdayPlanId = defaultPlanIdFor(state.date);
-    const followsWeekday = value === 'weekday';
+    const followsWeekday = value === 'weekday' || value === weekdayPlanId;
     const planId = followsWeekday ? weekdayPlanId : value === 'rest' || data.plans.some(plan => plan.id === value) ? value : 'rest';
     const record = ensureRecord(state.date);
     seedRecordPlan(record, planId, followsWeekday);
     if (state.date === dateToday) syncTodayMenuRecord();
     saveData(false); render();
-    showToast(planId === 'rest' ? '今日は休みに設定しました' : `${planForId(planId)?.name || 'メニュー'}に切り替えました`);
+    const dayLabel = state.date === dateToday ? '今日' : formatDate(state.date, { month: 'long', day: 'numeric' });
+    showToast(planId === 'rest' ? `${dayLabel}は休みに設定しました` : `${dayLabel}を${planForId(planId)?.name || 'メニュー'}に切り替えました`);
   }
   function updateWeekdayPlan(target) {
     const weekday = Number(target.dataset.weekdayPlan);
@@ -546,6 +550,15 @@
     if (dateFromKey(dateToday).getDay() === weekday) syncTodayMenuRecord();
     saveData(false); render();
     showToast(`${'日月火水木金土'[weekday]}曜日の既定メニューを設定しました`);
+  }
+  function updatePlanName(target) {
+    const plan = data.plans.find(item => item.id === target.dataset.planName);
+    if (!plan) return;
+    const name = cleanPlanName(target.value) || `${plan.letter}メニュー`;
+    if (name === plan.name) { target.value = name; return; }
+    plan.name = name;
+    saveData(false); render();
+    showToast(`メニュー名を「${name}」にしました`);
   }
   function updatePlanExercise(target) {
     const plan = data.plans.find(item => item.id === target.dataset.planId);
@@ -677,6 +690,7 @@
     if (event.target.matches('[data-day-plan]')) { updateDayPlan(event.target.value); return; }
     if (event.target.matches('[data-weekday-plan]')) { updateWeekdayPlan(event.target); return; }
     if (event.target.matches('[data-plan-exercise]')) { updatePlanExercise(event.target); return; }
+    if (event.target.matches('[data-plan-name]')) { updatePlanName(event.target); return; }
     if (event.target.matches('input[name="condition"]')) { updateWellness(event.target); showToast('気分を記録しました'); }
     if (event.target.matches('#selected-date')) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) { syncSelectedDate(event.target.value); render(); }

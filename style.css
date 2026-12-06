@@ -182,6 +182,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .week-label { line-height: 1.2; }
 .week-date { color: var(--ink-soft); font-size: 10px; font-weight: 500; line-height: 1.15; }
 .week-condition { min-height: 17px; color: var(--ink); font-size: 14px; line-height: 1.2; }
+.week-plan { min-width: 18px; padding: 0 3px; border-radius: 6px; background: var(--green-soft); color: var(--green); font-size: 9px; font-weight: 750; line-height: 15px; text-align: center; }
 .week-day i { width: 4px; height: 4px; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; }
 .week-day.is-workout i { border-color: var(--green); background: var(--green); }
 .week-day.is-selected { color: var(--ink); font-weight: 700; }
@@ -435,11 +436,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .routine-settings-heading .eyebrow { margin-bottom: 5px; }
 .routine-settings-heading h2 { margin: 0; font-size: 18px; font-weight: 650; }
 .routine-settings-heading p:last-child { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.routine-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.routine-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .routine-card { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
 .routine-card > header { margin-bottom: 10px; display: flex; align-items: center; gap: 9px; }
 .routine-letter { width: 31px; height: 31px; flex: 0 0 auto; border-radius: 10px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; font-size: 12px; font-weight: 750; }
-.routine-card h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.routine-name-wrap { min-width: 0; flex: 1; }
+.routine-name-input { width: 100%; min-width: 0; margin: 0 0 0 -5px; padding: 3px 5px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; }
+.routine-name-input:hover { border-color: var(--line); }
+.routine-name-input:focus { border-color: var(--green); background: var(--surface); outline: none; }
 .routine-card header p { margin: 2px 0 0; color: var(--muted); font-size: 10px; }
 .routine-exercise-list { max-height: 235px; overflow: auto; display: grid; gap: 4px; scrollbar-color: var(--line-strong) transparent; }
 .routine-exercise-choice { min-height: 36px; padding: 5px 7px; border-radius: 9px; display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; gap: 7px; color: var(--ink-soft); font-size: 10px; cursor: pointer; }
@@ -455,11 +459,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .weekday-plan-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 7px; }
 .weekday-plan-choice { min-width: 0; display: grid; gap: 5px; }
 .weekday-plan-choice > span { color: var(--muted); font-size: 10px; font-weight: 650; }
-.weekday-plan-choice select, .day-plan-picker select { width: 100%; min-width: 0; height: 38px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 10px; }
-.day-plan-picker { margin: -3px 0 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper-soft); display: grid; grid-template-columns: auto minmax(0,210px); align-items: center; justify-content: space-between; gap: 10px; }
-.day-plan-picker > span { color: var(--ink-soft); font-size: 11px; font-weight: 650; }
-.day-plan-picker select { height: 36px; font-size: 11px; }
-.day-plan-picker select:focus-visible, .weekday-plan-choice select:focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 30%, transparent); outline-offset: 1px; }
+.weekday-plan-choice select { width: 100%; min-width: 0; height: 38px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 10px; }
+.day-plan-picker { margin: -3px 0 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper-soft); display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px; }
+.day-plan-caption { display: grid; gap: 1px; }
+.day-plan-caption > span { color: var(--ink-soft); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.day-plan-caption > small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.day-plan-chips { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.day-plan-chip { position: relative; cursor: pointer; }
+.day-plan-chip input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.day-plan-chip span { min-width: 34px; max-width: 130px; height: 34px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink-soft); display: block; line-height: 32px; text-align: center; font-size: 12px; font-weight: 700; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.day-plan-chip.is-default span { border-style: dashed; border-color: var(--line-strong); }
+.day-plan-chip:hover span { border-color: var(--green); }
+.day-plan-chip input:checked + span { border: 1px solid var(--green); background: var(--green); color: var(--surface); }
+.day-plan-chip input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--green) 30%, transparent); outline-offset: 1px; }
+.weekday-plan-choice select:focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 30%, transparent); outline-offset: 1px; }
 .menu-layout { display: grid; grid-template-columns: minmax(0,1fr) 300px; align-items: start; gap: 18px; }
 .menu-list-panel { padding: 8px 22px; }
 .menu-list-head { padding: 15px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
@@ -696,16 +709,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .weekday-defaults-heading { display: block; }
   .weekday-defaults-heading p { margin-top: 4px; line-height: 1.5; }
   .weekday-plan-grid { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
-  .day-plan-picker { grid-template-columns: minmax(0,1fr); justify-content: stretch; gap: 5px; }
-  .day-plan-picker select { font-size: 12px; }
+  .day-plan-picker { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .day-plan-caption { grid-template-columns: auto 1fr; align-items: baseline; gap: 8px; }
+  .day-plan-chips { justify-content: flex-start; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
+  .day-plan-chips::-webkit-scrollbar { display: none; }
+  .day-plan-chip { flex: 0 0 auto; }
   .panel-pad { padding: 16px 15px; }
   .workout-panel .panel-head { margin-bottom: 8px; }
   .workout-panel .panel-head h2 { font-size: 16px; }
   .workout-panel .panel-head p { margin-top: 3px; font-size: 11px; line-height: 1.4; }
   .workout-panel .panel-index { font-size: 17px; }
-  .workout-panel .day-plan-picker { grid-template-columns: auto minmax(0,1fr); margin: 0 0 6px; padding: 5px 8px; gap: 8px; }
-  .workout-panel .day-plan-picker > span { font-size: 11px; }
-  .workout-panel .day-plan-picker select { height: 35px; font-size: 11px; }
+  .workout-panel .day-plan-picker { margin: 0 0 6px; padding: 6px 8px; gap: 5px; }
+  .workout-panel .day-plan-chip span { height: 32px; line-height: 30px; font-size: 11px; }
   .workout-panel .workout-row { gap: 7px; padding: 8px 0; }
   .workout-panel .workout-info { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: 8px; }
   .workout-panel .workout-title-line { grid-column: 1; min-width: 0; }

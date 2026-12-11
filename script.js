@@ -665,7 +665,7 @@
       case 'open-date': if (/^\d{4}-\d{2}-\d{2}$/.test(button.dataset.date)) { syncSelectedDate(button.dataset.date); setView('today'); } break;
       case 'month-shift': { const date = new Date(state.reviewMonth); date.setMonth(date.getMonth() + Number(button.dataset.delta)); state.reviewMonth = date; render(); break; }
       case 'trend-range': state.trendRange = clampInt(button.dataset.range, 7, 90); render(); break;
-      case 'trend-metric': state.trendMetric = button.dataset.metric === 'activity' ? 'activity' : 'weight'; render(); break;
+      case 'trend-metric': state.trendMetric = ['activity', 'sleep'].includes(button.dataset.metric) ? button.dataset.metric : 'weight'; render(); break;
       case 'new-menu': openMenuEditor(); break;
       case 'edit-menu': openMenuEditor(data.menus.find(item => item.id === button.dataset.id)); break;
       case 'delete-menu': removeMenu(button.dataset.id); break;

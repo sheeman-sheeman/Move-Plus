@@ -568,7 +568,15 @@
     if (target.checked) selected.add(menuId); else selected.delete(menuId);
     plan.exerciseIds = data.menus.filter(menu => menu.active && selected.has(menu.id)).map(menu => menu.id);
     syncTodayMenuRecord();
-    saveData(false); render();
+    saveData(false);
+    // 作り直す前のスクロール位置を覚える
+    const gridLeft = $('.routine-grid').scrollLeft;
+    const listTops = $$('.routine-exercise-list').map(list => list.scrollTop);
+    render();
+    // 覚えた位置に戻す
+    $('.routine-grid').scrollLeft = gridLeft;
+    $$('.routine-exercise-list').forEach((list, index) => { list.scrollTop = listTops[index]; });
+    $('.screen-enter').style.animation = 'none'; // 画面がふわっと出直す動きを止める
     showToast(`${plan.name}を更新しました`);
   }
   function syncSelectedDate(date) {

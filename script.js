@@ -68,12 +68,13 @@
       note: String(record.note || '').slice(0, 1000),
       menuPlanId: Object.prototype.hasOwnProperty.call(record, 'menuPlanId') ? (record.menuPlanId == null ? null : String(record.menuPlanId)) : 'routine-a',
       planExerciseIds: Array.isArray(record.planExerciseIds) ? [...new Set(record.planExerciseIds.map(String))] : null,
+      custom: record.custom === true,
       updatedAt: record.updatedAt || null,
     };
   }
   function emptyRecord(menus = [], menuPlanId = 'routine-a') {
     const exercises = menus.filter(menu => menu.active !== false).map(menu => ({ id: menu.id, name: menu.name, reps: menu.reps, targetSets: menu.targetSets, sets: 0 }));
-    return { exercises, condition: null, weight: '', sleep: '', note: '', menuPlanId, planExerciseIds: exercises.map(item => item.id), updatedAt: null };
+    return { exercises, condition: null, weight: '', sleep: '', note: '', menuPlanId, planExerciseIds: exercises.map(item => item.id), custom: false, updatedAt: null };
   }
   function normalizeData(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -192,7 +193,7 @@
   }
   function syncTodayMenuRecord() {
     const record = recordFor(dateToday);
-    if (!record) return false;
+    if (!record || record.custom) return false;
     const current = record.exercises;
     const existingById = new Map(current.map(item => [item.id, item]));
     const followsWeekday = record.menuPlanId == null;
@@ -227,7 +228,7 @@
       const items = planIds.map(menuId => {
         const saved = byId.get(menuId);
         const menu = data.menus.find(item => item.id === menuId && item.active);
-        if (saved) return date === dateToday && menu ? { ...saved, name: menu.name, reps: menu.reps, targetSets: menu.targetSets } : saved;
+        if (saved) return date === dateToday && menu && !record.custom ? { ...saved, name: menu.name, reps: menu.reps, targetSets: menu.targetSets } : saved;
         return menu ? menuSnapshot(menu) : null;
       }).filter(Boolean);
       items.push(...record.exercises.filter(item => item.sets > 0 && !planIds.includes(item.id)));
@@ -333,7 +334,7 @@
         <section class="panel panel-pad workout-panel"><div class="panel-head"><div><p class="eyebrow">MOVEMENT</p><h2>${isToday ? '今日' : 'この日'}の運動</h2><p>${escapeHtml(menuCountText(record ? { ...record, exercises: items } : null))}</p></div><span class="panel-index">01</span></div>
           <div class="day-plan-picker" role="radiogroup" aria-label="この日の運動メニュー"><div class="day-plan-caption"><span>この日のメニュー</span><small>${escapeHtml(currentPlanName)}${activePlanId === weekdayPlanId ? '・曜日の既定' : ''}</small></div><div class="day-plan-chips">${planOptions}</div></div>
           <div class="workout-list">${workoutList}</div>
-          <div class="workout-toolbar"><span>タップでセットを記録</span><button class="add-exercise" type="button" data-view="menus"><b>＋</b> メニューを編集</button></div>
+          <div class="workout-toolbar"><span>タップでセットを記録</span><span class="toolbar-buttons"><button class="add-exercise" type="button" data-action="edit-day-menu"><b>✎</b> この日のメニューを編集</button><button class="add-exercise" type="button" data-view="menus"><b>＋</b> 共通メニュー</button></span></div>
         </section>
         <section class="panel wellness-fields-panel"><div class="panel-head"><div><p class="eyebrow">DAILY CHECK-IN</p><h2>体重・睡眠・メモ</h2></div><span class="panel-index">02</span></div>
           <div class="wellness-fields wellness-fields-compact">
@@ -521,6 +522,7 @@
     });
     record.menuPlanId = followsWeekday ? null : planId;
     record.planExerciseIds = planExerciseIds;
+    record.custom = false;
     record.updatedAt = new Date().toISOString();
   }
   function updateDayPlan(value) {
@@ -595,7 +597,52 @@
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
     setTimeout(() => $('#menu-name').focus(), 40);
   }
-  function closeDialog() { if (dialog.open) dialog.close(); else dialog.removeAttribute('open'); }
+  function closeDialog() { if (dialog.open) dialog.close(); else dialog.removeAttribute('open'); if (dayDialog.open) dayDialog.close(); }
+  const dayDialog = $('#day-menu-dialog');
+  const dayForm = $('#day-menu-form');
+  function openDayEditor() {
+    const items = exerciseItems(state.date);
+    const byId = new Map(items.map(item => [item.id, item]));
+    const rows = data.menus.filter(menu => menu.active).map(menu => {
+      const item = byId.get(menu.id);
+      return { id: menu.id, name: menu.name, reps: item?.reps ?? menu.reps, targetSets: item?.targetSets ?? menu.targetSets, checked: Boolean(item) };
+    });
+    items.filter(item => !rows.some(row => row.id === item.id)).forEach(item => rows.push({ id: item.id, name: item.name, reps: item.reps, targetSets: item.targetSets, checked: true }));
+    $('#day-menu-title').textContent = `${state.date === dateToday ? '今日' : formatDate(state.date, { month: 'long', day: 'numeric' })}のメニューを編集`;
+    $('#day-menu-rows').innerHTML = rows.length ? rows.map(row => `<div class="day-edit-row"><label class="day-edit-check"><input type="checkbox" name="use" value="${escapeHtml(row.id)}" ${row.checked ? 'checked' : ''}><span>${escapeHtml(row.name)}</span></label><div class="day-edit-nums"><input class="text-input" type="number" name="reps-${escapeHtml(row.id)}" value="${row.reps}" min="1" max="999" inputmode="numeric" aria-label="${escapeHtml(row.name)}の回数"><span>回 ×</span><input class="text-input" type="number" name="sets-${escapeHtml(row.id)}" value="${row.targetSets}" min="1" max="30" inputmode="numeric" aria-label="${escapeHtml(row.name)}のセット数"><span>セット</span></div></div>`).join('') : '<p class="dialog-note">先に「共通メニュー」から種目を登録してください。</p>';
+    dayForm.dataset.names = JSON.stringify(Object.fromEntries(rows.map(row => [row.id, row.name])));
+    if (typeof dayDialog.showModal === 'function') dayDialog.showModal(); else dayDialog.setAttribute('open', '');
+  }
+  function saveDayMenu(event) {
+    event.preventDefault();
+    const names = JSON.parse(dayForm.dataset.names || '{}');
+    const formData = new FormData(dayForm);
+    const chosen = formData.getAll('use').map(String).filter(menuId => menuId in names);
+    const record = ensureRecord(state.date);
+    const existing = new Map(record.exercises.map(item => [item.id, item]));
+    const exercises = chosen.map(menuId => ({
+      id: menuId, name: names[menuId],
+      reps: clampInt(formData.get(`reps-${menuId}`), 1, 999) || 1,
+      targetSets: clampInt(formData.get(`sets-${menuId}`), 1, 30) || 1,
+      sets: existing.get(menuId)?.sets || 0,
+    }));
+    exercises.push(...record.exercises.filter(item => item.sets > 0 && !chosen.includes(item.id)));
+    record.exercises = exercises; record.planExerciseIds = chosen; record.custom = true;
+    if (record.menuPlanId == null) record.menuPlanId = defaultPlanIdFor(state.date);
+    saveData(false); closeDialog(); render(); showToast('この日のメニューを更新しました');
+  }
+  function resetDayMenu() {
+    const record = recordFor(state.date); if (!record) return;
+    if (!confirm('この日のメニューを共通メニューに戻しますか？\n記録済みのセット数は残ります。')) return;
+    const planId = selectedPlanId(state.date, record);
+    seedRecordPlan(record, planId, record.menuPlanId == null);
+    // 回数と目標セット数も共通メニューの値に戻す（記録済みのセット数はそのまま）
+    record.exercises = record.exercises.map(item => {
+      const menu = data.menus.find(entry => entry.id === item.id && entry.active);
+      return menu ? { ...item, name: menu.name, reps: menu.reps, targetSets: menu.targetSets } : item;
+    });
+    saveData(false); closeDialog(); render(); showToast('共通メニューに戻しました');
+  }
   function saveMenu(event) {
     event.preventDefault(); const formData = new FormData(form); const existingId = String(formData.get('id') || '');
     const menu = { id: existingId || id(), name: String(formData.get('name') || '').trim(), reps: clampInt(formData.get('reps'), 1, 999), targetSets: clampInt(formData.get('targetSets'), 1, 30), active: true };
@@ -674,6 +721,8 @@
       case 'month-shift': { const date = new Date(state.reviewMonth); date.setMonth(date.getMonth() + Number(button.dataset.delta)); state.reviewMonth = date; render(); break; }
       case 'trend-range': state.trendRange = clampInt(button.dataset.range, 7, 90); render(); break;
       case 'trend-metric': state.trendMetric = ['activity', 'sleep'].includes(button.dataset.metric) ? button.dataset.metric : 'weight'; render(); break;
+      case 'edit-day-menu': openDayEditor(); break;
+      case 'reset-day-menu': resetDayMenu(); break;
       case 'new-menu': openMenuEditor(); break;
       case 'edit-menu': openMenuEditor(data.menus.find(item => item.id === button.dataset.id)); break;
       case 'delete-menu': removeMenu(button.dataset.id); break;
@@ -706,6 +755,8 @@
     if (event.target.matches('#import-file') && event.target.files?.[0]) importData(event.target.files[0]);
   });
   form.addEventListener('submit', saveMenu);
+  dayForm.addEventListener('submit', saveDayMenu);
+  dayDialog.addEventListener('click', event => { if (event.target === dayDialog) closeDialog(); });
   dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(); });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && dialog.open) closeDialog();

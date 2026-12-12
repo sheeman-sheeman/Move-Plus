@@ -122,6 +122,24 @@
     </form>
   </dialog>
 
+  <dialog class="menu-dialog" id="day-menu-dialog" aria-labelledby="day-menu-title">
+    <form id="day-menu-form" class="dialog-form">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">THIS DAY ONLY</p>
+          <h2 id="day-menu-title">この日のメニューを編集</h2>
+        </div>
+        <button class="icon-button" type="button" data-action="close-dialog" aria-label="閉じる">×</button>
+      </div>
+      <div id="day-menu-rows" class="day-edit-rows"></div>
+      <p class="dialog-note">この日だけの変更です。共通メニューや他の日には影響しません。</p>
+      <div class="dialog-actions">
+        <button class="button button-quiet" type="button" data-action="reset-day-menu">共通に戻す</button>
+        <button class="button button-primary" type="submit">保存する</button>
+      </div>
+    </form>
+  </dialog>
+
   <input id="import-file" type="file" accept=".json,application/json" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="./script.js"></script>
